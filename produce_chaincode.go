@@ -57,9 +57,9 @@ type ConsumerInput struct {
 type ProduceBatch struct {
 	BatchID      string            `json:"batchId"`
 	Farmer       *FarmerInput      `json:"farmer"`
-	Distributor  *DistributorInput `json:"distributor,omitempty"`
-	Retailer     *RetailerInput    `json:"retailer,omitempty"`
-	Consumer     *ConsumerInput    `json:"consumer,omitempty"`
+	Distributor  *DistributorInput `json:"distributor"`
+	Retailer     *RetailerInput    `json:"retailer"`
+	Consumer     *ConsumerInput    `json:"consumer"`
 	History      []string          `json:"history"`
 }
 
@@ -99,6 +99,9 @@ func (pc *ProduceChaincode) AddFarmerBatch(ctx contractapi.TransactionContextInt
 	batch := ProduceBatch{
 		BatchID: input.BatchID,
 		Farmer: &input,
+		Distributor: &DistributorInput{BatchID: input.BatchID},
+		Retailer: &RetailerInput{BatchID: input.BatchID},
+		Consumer: &ConsumerInput{BatchID: input.BatchID},
 		History: []string{"Farmer added batch"},
 	}
 	batchBytes, _ := json.Marshal(batch)
@@ -165,13 +168,19 @@ func (pc *ProduceChaincode) GetBatchHistory(ctx contractapi.TransactionContextIn
 	if err != nil || batchBytes == nil {
 		return nil, fmt.Errorf("batch not found")
 	}
+	
 	var batch ProduceBatch
 	if err := json.Unmarshal(batchBytes, &batch); err != nil {
 		return nil, fmt.Errorf("error unmarshaling batch: %v", err)
 	}
 	
-	// Initialize empty fields if they are missing
-	if batch.Farmer != nil {
+	// Ensure the batch has all required components initialized
+	if batch.Farmer == nil {
+		batch.Farmer = &FarmerInput{
+			BatchID: batchId,
+			Certificates: []string{},
+		}
+	} else {
 		if batch.Farmer.Certificates == nil {
 			batch.Farmer.Certificates = []string{}
 		}
@@ -186,21 +195,14 @@ func (pc *ProduceChaincode) GetBatchHistory(ctx contractapi.TransactionContextIn
 		}
 	}
 	
-	// Initialize empty objects for optional stakeholders
 	if batch.Distributor == nil {
-		batch.Distributor = &DistributorInput{
-			BatchID: batchId,
-		}
+		batch.Distributor = &DistributorInput{BatchID: batchId}
 	}
 	if batch.Retailer == nil {
-		batch.Retailer = &RetailerInput{
-			BatchID: batchId,
-		}
+		batch.Retailer = &RetailerInput{BatchID: batchId}
 	}
 	if batch.Consumer == nil {
-		batch.Consumer = &ConsumerInput{
-			BatchID: batchId,
-		}
+		batch.Consumer = &ConsumerInput{BatchID: batchId}
 	}
 	
 	return &batch, nil
