@@ -10,16 +10,16 @@ import (
 // Data models for each stakeholder
 
 type FarmerInput struct {
-	CropType      string   `json:"cropType"`
-	Variety       string   `json:"variety"`
-	Quantity      float64  `json:"quantity"`
-	HarvestDate   string   `json:"harvestDate"`
-	Location      string   `json:"location"`
-	BatchID       string   `json:"batchId"`
-	FarmingMethod string   `json:"farmingMethod,omitempty"`
-	PesticideLog  string   `json:"pesticideLog,omitempty"`
-	Certificates  []string `json:"certificates,omitempty"`
-	PhotoURL      string   `json:"photoUrl,omitempty"`
+	CropType      string    `json:"cropType"`
+	Variety       string    `json:"variety"`
+	Quantity      float64   `json:"quantity"`
+	HarvestDate   string    `json:"harvestDate"`
+	Location      string    `json:"location"`
+	BatchID       string    `json:"batchId"`
+	FarmingMethod *string   `json:"farmingMethod,omitempty"`
+	PesticideLog  *string   `json:"pesticideLog,omitempty"`
+	Certificates  []string  `json:"certificates,omitempty"`
+	PhotoURL      *string   `json:"photoUrl,omitempty"`
 }
 
 type DistributorInput struct {
@@ -75,6 +75,18 @@ func (pc *ProduceChaincode) AddFarmerBatch(ctx contractapi.TransactionContextInt
 	if err := json.Unmarshal([]byte(inputJSON), &input); err != nil {
 		return fmt.Errorf("invalid input: %v", err)
 	}
+	
+	// Validate required fields
+	if input.BatchID == "" || input.CropType == "" || input.Variety == "" || 
+	   input.HarvestDate == "" || input.Location == "" || input.Quantity <= 0 {
+		return fmt.Errorf("missing required fields")
+	}
+	
+	// Initialize empty arrays if nil
+	if input.Certificates == nil {
+		input.Certificates = []string{}
+	}
+	
 	batch := ProduceBatch{
 		BatchID: input.BatchID,
 		Farmer: &input,
@@ -145,7 +157,15 @@ func (pc *ProduceChaincode) GetBatchHistory(ctx contractapi.TransactionContextIn
 		return nil, fmt.Errorf("batch not found")
 	}
 	var batch ProduceBatch
-	json.Unmarshal(batchBytes, &batch)
+	if err := json.Unmarshal(batchBytes, &batch); err != nil {
+		return nil, fmt.Errorf("error unmarshaling batch: %v", err)
+	}
+	
+	// Initialize empty structs for optional fields if they are nil
+	if batch.Farmer != nil && batch.Farmer.Certificates == nil {
+		batch.Farmer.Certificates = []string{}
+	}
+	
 	return &batch, nil
 }
 
